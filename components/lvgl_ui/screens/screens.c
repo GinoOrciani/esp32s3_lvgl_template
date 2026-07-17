@@ -1,35 +1,47 @@
 #include "screens.h"
-#include "scr_main.h"
-#include "ui.h"             /* Squareline export — screen object declarations */
+#include "scr_home.h"
+#include "scr_system.h"
+#include "scr_settings.h"
+#include "ui_navbar.h"
 #include "esp_log.h"
 
 static const char *TAG = "screens";
 
-/**
- * Screen registry.
- *
- * When you add a screen in Squareline Studio:
- *   1. Add its value to ui_screens_t in screens.h.
- *   2. Create scr_<name>.c/h in this directory.
- *   3. Add an entry below mapping the enum to the Squareline lv_obj_t* and
- *      your controller callbacks.
- *
- * The .screen_obj field must point to the extern lv_obj_t* variable that
- * Squareline declares in its generated header (e.g. &ui_Screen1).
- */
 static const screen_config_t screen_configs[SCREEN_MAX] = {
-    // [SCREEN_MAIN] = SCREEN_REGISTER("Main", ui_scrMain, main)
+    [SCREEN_HOME]     = SCREEN_REGISTER("Home",     ui_scrHome,     home),
+    [SCREEN_SYSTEM]   = SCREEN_REGISTER("Sistema",  ui_scrSystem,   system),
+    [SCREEN_SETTINGS] = SCREEN_REGISTER("Ajustes",  ui_scrSettings, settings),
 };
 
-static ui_screens_t s_active_screen = SCREEN_MAX; /* SCREEN_MAX = "unknown" */
+static ui_screens_t s_active_screen = SCREEN_MAX;
 
 /* ------------------------------------------------------------------ */
 
+/* Ignora el gesto si el usuario está haciendo scroll dentro de un widget */
+static void gesture_event_cb(lv_event_t *e)
+{
+    lv_indev_t *indev = lv_indev_get_act();
+    if (!indev) return;
+
+    lv_dir_t dir = lv_indev_get_gesture_dir(indev);
+
+    if (dir == LV_DIR_LEFT) {
+        ui_screens_navigate_relative(+1);
+    } else if (dir == LV_DIR_RIGHT) {
+        ui_screens_navigate_relative(-1);
+    }
+}
+
 void ui_screens_prepare(void)
 {
+    ui_navbar_init();   /* crear la barra una sola vez, antes de las pantallas */
+
     for (int i = 0; i < SCREEN_MAX; i++) {
         if (screen_configs[i].prepare) {
             screen_configs[i].prepare();
+        }
+        if (screen_configs[i].screen_obj && *screen_configs[i].screen_obj) {
+            lv_obj_add_event_cb(*screen_configs[i].screen_obj, gesture_event_cb, LV_EVENT_GESTURE, NULL);
         }
     }
 }
@@ -63,7 +75,6 @@ void ui_screens_step(void)
 {
     ui_screens_t current = ui_screens_get_current();
 
-    /* Detect screen transition */
     if (current != s_active_screen) {
         if (s_active_screen < SCREEN_MAX && screen_configs[s_active_screen].uninit) {
             screen_configs[s_active_screen].uninit();
@@ -77,8 +88,20 @@ void ui_screens_step(void)
         s_active_screen = current;
     }
 
-    /* Drive active screen */
     if (current < SCREEN_MAX && screen_configs[current].step) {
         screen_configs[current].step();
     }
+}
+
+/* Navegar a la pantalla adyacente en un swipe: HOME <-> SYSTEM <-> SETTINGS */
+void ui_screens_navigate_relative(int direction)
+{
+    ui_screens_t current = ui_screens_get_current();
+    if (current >= SCREEN_MAX) current = SCREEN_HOME;
+
+    int next = (int)current + direction;
+    if (next < 0) next = SCREEN_MAX - 1;
+    if (next >= SCREEN_MAX) next = 0;
+
+    ui_screens_navigate((ui_screens_t)next);
 }

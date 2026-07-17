@@ -10,12 +10,11 @@
  * in the order you want them registered. Keep SCREEN_MAX last.
  */
 typedef enum {
-    SCREEN_MAIN = 0,
-    /* SCREEN_SETTINGS, */
-    /* SCREEN_ERROR,    */
+    SCREEN_HOME = 0,
+    SCREEN_SYSTEM,
+    SCREEN_SETTINGS,
     SCREEN_MAX
 } ui_screens_t;
-
 /**
  * Per-screen descriptor. Fill one entry per screen in screen_configs[] inside
  * screens.c. All callback pointers are optional (may be NULL).
@@ -53,6 +52,9 @@ ui_screens_t  ui_screens_get_current(void);
  * but uses the registry, so the lifecycle engine tracks the transition.
  */
 void          ui_screens_navigate(ui_screens_t screen);
+
+/* Navega a la pantalla siguiente (+1) o anterior (-1) en el orden del enum. */
+void ui_screens_navigate_relative(int direction);
 
 /**
  * Signal user activity (touch, encoder …). Resets the LVGL inactivity timer
