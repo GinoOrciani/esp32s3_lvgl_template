@@ -1,4 +1,8 @@
 #include "screens_update.h"
+#include "screens.h"
+#include "scr_home.h"
+#include "scr_system.h"
+#include "scr_settings.h"
 #include "lvgl.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -16,20 +20,32 @@ typedef struct {
 static QueueHandle_t s_queue = NULL;
 
 /* ------------------------------------------------------------------ */
-/* Handler table — one static function per ui_update_cmd_t value.
- * Add new handlers here and register them in s_handlers[].           */
-/* ------------------------------------------------------------------ */
+
+/* Acción contextual del botón físico: depende de la pantalla activa */
+static void handle_button_press(void *data)
+{
+    ui_screens_t current = ui_screens_get_current();
+
+    switch (current) {
+        case SCREEN_HOME:
+            scr_home_force_refresh();
+            break;
+        case SCREEN_SYSTEM:
+            scr_system_reset_heap_min();
+            break;
+        case SCREEN_SETTINGS:
+            scr_settings_restore_defaults();
+            break;
+        default:
+            break;
+    }
+}
 
 typedef void (*handler_fn_t)(void *data);
 
-/* Placeholder — remove when UI_UPDATE_MAX has real commands */
-#if UI_UPDATE_MAX == 0
-static const handler_fn_t s_handlers[] = { NULL };
-#else
 static const handler_fn_t s_handlers[UI_UPDATE_MAX] = {
-    /* [UI_UPDATE_TEMPERATURE] = handle_temperature, */
+    [UI_UPDATE_BUTTON_PRESS] = handle_button_press,
 };
-#endif
 
 /* ------------------------------------------------------------------ */
 
